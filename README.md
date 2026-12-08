@@ -71,11 +71,9 @@ The first run only records your latest X post. Everything you post after that ge
 
 ## Why one post a day, rebuilt
 
-X rewards volume and a single line. LinkedIn doesn't.
-
-- A second LinkedIn post within 24 hours gets about 10% less engagement ([LigoSocial](https://ligosocial.com/research/how-often-to-post-on-linkedin), 134,522 posts). Within 6 hours, 20% less. One posted 20 to 30 hours after the last gets 13% more ([NBK Social](https://www.nbksocial.com/journal/linkedin-posting-schedule-one-a-day-the-next-day), 74,119 posts).
-- LinkedIn rewards a body. Across 922 posts from 21 creators, posts over 700 characters ranked higher than the same person's shorter posts. Hashtags ranked lower.
-- LinkedIn shows 40% fewer views on posts it classifies as AI slop ([The Verge](https://theverge.com/ai-artificial-intelligence/983502/linkedin-ai-slop-button-one-million-people-message)). So the rewrite stays close to your words. It reshapes, it doesn't pad.
+- **Rewrite, never copy.** LinkedIn's policy targets "repetitive, recycled" content, and slop is less likely to be shown beyond your network ([LinkedIn News](https://news.linkedin.com/2026/how-linkedin-is-tackling-ai-slop)). A verbatim X post and a padded AI post both fit that.
+- **One a day is a choice.** LinkedIn's VP Product says more than one post a day doesn't hurt total reach ([Gyanda Sachdeva](https://linkedin.com/pulse/top-linkedin-feed-questions-2025-gyanda-sachdeva-anl2e)), and recommends 2 to 5 a week. Third-party studies find each extra post earns less ([LigoSocial](https://ligosocial.com/research/how-often-to-post-on-linkedin)). The gap sends only your best X post and stays clear of high-volume automated posting. Lower `MIN_HOURS_BETWEEN_POSTS` to post more.
+- **Hashtags do nothing** for distribution. **Engagement bait gets demoted** ([LinkedIn News](https://news.linkedin.com/2026/ImprovingTheFeed)). **Links aren't penalized**, but the post has to stand alone without one.
 
 The rewrite rules are in [`src/linkedin-prompt.md`](src/linkedin-prompt.md). Edit them to match your voice. Without an AI key the X text is posted as-is.
 

@@ -25,6 +25,7 @@ Not every X post belongs on LinkedIn. Reply SKIP when the post:
 - **One idea per line, a blank line between beats.**
 - Lines that start with ">" or "-" become a list. Pick one marker (→) and keep it.
 - End on the strongest line. No closing question unless the original asks one.
+- If there's a link, the post must still make sense without clicking it.
 
 ## Keep
 
@@ -41,7 +42,8 @@ Not every X post belongs on LinkedIn. Reply SKIP when the post:
 
 - Add a claim, number, result or story the original doesn't have. Reword only.
 - Hashtags. Em dashes. More than one emoji, or any emoji the original doesn't have.
-- LinkedIn filler: "I'm excited to share", "Here's the thing", "Let me explain", "Here's what I learned:", "Thoughts?", "Agree?", "Follow for more", "game-changer", "unlock", "In today's world".
+- Engagement bait: "Thoughts?", "Agree?", "Comment YES", "Repost if", "Follow for more". LinkedIn demotes it.
+- LinkedIn filler: "I'm excited to share", "Here's the thing", "Let me explain", "Here's what I learned:", "game-changer", "unlock", "In today's world".
 - A summary at the end that repeats the post.
 
 ## Examples

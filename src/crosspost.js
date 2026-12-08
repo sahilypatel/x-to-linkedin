@@ -14,7 +14,15 @@ const PDF_PAGE_WIDTH = 1080;
 const STATE_FILE = new URL("../state.json", import.meta.url);
 const OUT_DIR = new URL("../out/", import.meta.url);
 const TITLE_PROMPT_FILE = new URL("./title-prompt.md", import.meta.url);
+const REWRITE_PROMPT_FILE = new URL("./linkedin-prompt.md", import.meta.url);
 const FX_API = "https://api.fxtwitter.com/2";
+
+// Cadence. Set MIN_HOURS_BETWEEN_POSTS=0 and SETTLE_HOURS=0 to post every X post right away.
+const HOUR = 3_600_000;
+const MIN_GAP_MS = Number(env.MIN_HOURS_BETWEEN_POSTS || 20) * HOUR;
+const SETTLE_MS = Number(env.SETTLE_HOURS || 6) * HOUR;
+const QUEUE_MAX_MS = Number(env.QUEUE_MAX_HOURS || 48) * HOUR;
+const REWRITE = env.REWRITE !== "0";
 
 // ---------- X (via FxTwitter, no key needed) ----------
 
@@ -142,43 +150,65 @@ function captionTitle(caption) {
   return firstLine.length > 80 ? `${firstLine.slice(0, 79)}…` : firstLine;
 }
 
+const hasAi = () => Boolean(env.XAI_API_KEY || env.OPENAI_API_KEY);
+
+// Sends the prompt file, the caption and the images to OpenAI or xAI and returns the reply text.
+async function askAi(promptFile, caption, photos, model) {
+  const provider = env.XAI_API_KEY
+    ? { url: "https://api.x.ai/v1/chat/completions", key: env.XAI_API_KEY, model: model || "grok-4.3" }
+    : { url: "https://api.openai.com/v1/chat/completions", key: env.OPENAI_API_KEY, model: model || "gpt-5.4-mini" };
+  const res = await fetch(provider.url, {
+    method: "POST",
+    headers: { authorization: `Bearer ${provider.key}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      model: provider.model,
+      messages: [
+        { role: "system", content: await readFile(promptFile, "utf8") },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: `Original: ${caption.trim() || "(no caption)"}` },
+            ...photos.map((p) => ({
+              type: "image_url",
+              image_url: { url: p.url.replace(/name=\w+/, "name=medium"), detail: "low" },
+            })),
+          ],
+        },
+      ],
+    }),
+  });
+  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  return (await res.json()).choices?.[0]?.message?.content?.trim() ?? "";
+}
+
 async function documentTitle(caption, photos) {
   const fallback = captionTitle(caption);
-  const provider = env.XAI_API_KEY
-    ? { url: "https://api.x.ai/v1/chat/completions", key: env.XAI_API_KEY, model: env.TITLE_MODEL || "grok-4.3" }
-    : env.OPENAI_API_KEY
-      ? { url: "https://api.openai.com/v1/chat/completions", key: env.OPENAI_API_KEY, model: env.TITLE_MODEL || "gpt-5.4-mini" }
-      : null;
-  if (!provider) return fallback;
+  if (!hasAi()) return fallback;
 
   try {
-    const res = await fetch(provider.url, {
-      method: "POST",
-      headers: { authorization: `Bearer ${provider.key}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        model: provider.model,
-        messages: [
-          { role: "system", content: await readFile(TITLE_PROMPT_FILE, "utf8") },
-          {
-            role: "user",
-            content: [
-              { type: "text", text: `Original: ${caption.trim() || "(no caption)"}` },
-              ...photos.map((p) => ({
-                type: "image_url",
-                image_url: { url: p.url.replace(/name=\w+/, "name=medium"), detail: "low" },
-              })),
-            ],
-          },
-        ],
-      }),
-    });
-    if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
-    const title = (await res.json()).choices?.[0]?.message?.content?.trim().replace(/^["']|["']$/g, "");
+    const title = (await askAi(TITLE_PROMPT_FILE, caption, photos, env.TITLE_MODEL)).replace(/^["']|["']$/g, "");
     if (!title || title.length > 80) throw new Error(`unusable title: ${title}`);
     return title;
   } catch (err) {
     console.log(`Title generation failed (${err.message}); using "${fallback}"`);
     return fallback;
+  }
+}
+
+// Rebuilds the X post for LinkedIn (rules in src/linkedin-prompt.md).
+// Returns null when the post doesn't belong on LinkedIn. Falls back to the X text if anything goes wrong.
+async function linkedinText(caption, photos) {
+  if (!REWRITE || !hasAi() || !caption.trim()) return caption;
+
+  try {
+    const text = await askAi(REWRITE_PROMPT_FILE, caption, photos, env.REWRITE_MODEL);
+    if (text === "SKIP") return null;
+    const limit = Math.min(LINKEDIN_MAX_CHARS, Math.max(3 * caption.length, 400));
+    if (!text || text.length > limit) throw new Error(`unusable rewrite (${text.length} chars, limit ${limit})`);
+    return text;
+  } catch (err) {
+    console.log(`Rewrite failed (${err.message}); using the X text`);
+    return caption;
   }
 }
 
@@ -206,17 +236,26 @@ async function imagesToPdf(images) {
 
 // ---------- Cross-posting ----------
 
-async function crosspost(t, { title } = {}) {
-  const commentary = toCommentary(t.text ?? "");
+// Returns false when the post was skipped as not right for LinkedIn.
+// `force` (hand-picked posts) posts the X text instead of skipping. `text` is used as-is.
+async function crosspost(t, { title, text, force = false } = {}) {
+  const caption = t.text ?? "";
   const photos = t.media?.photos ?? [];
+  text ??= await linkedinText(caption, photos);
+  if (text === null && !force) {
+    console.log(`Skipping ${t.url} (doesn't fit LinkedIn)`);
+    return false;
+  }
+  const commentary = toCommentary(text ?? caption);
   const images = await Promise.all(photos.map((p) => download(p.url)));
   if (images.length > 1) {
-    title ??= await documentTitle(t.text ?? "", photos);
-    if (isLowercase(t.text ?? "")) title = title.toLowerCase();
+    title ??= await documentTitle(caption, photos);
+    if (isLowercase(caption)) title = title.toLowerCase();
   }
 
   if (DRY_RUN) {
     console.log(`\n[dry run] ${t.url}`);
+    console.log(`  X text (${caption.length} chars):\n    ${caption.replace(/\n/g, "\n    ")}`);
     console.log(`  LinkedIn text (${commentary.length} chars):\n    ${commentary.replace(/\n/g, "\n    ")}`);
     if (images.length === 1) console.log(`  + single image (${photos[0].width}x${photos[0].height})`);
     if (images.length > 1) {
@@ -225,7 +264,7 @@ async function crosspost(t, { title } = {}) {
       await writeFile(file, await imagesToPdf(images));
       console.log(`  + PDF document "${title}" with ${images.length} pages -> ${file.pathname}`);
     }
-    return;
+    return true;
   }
 
   let media;
@@ -236,12 +275,17 @@ async function crosspost(t, { title } = {}) {
   }
   const postId = await createPost(commentary, media);
   console.log(`Posted ${t.url} -> https://www.linkedin.com/feed/update/${postId}`);
+  return true;
 }
+
+// Saves on X are the best sign a post is worth bringing to LinkedIn, so bookmarks and reposts count double.
+const xScore = (t) => (t.likes ?? 0) + 2 * (t.bookmarks ?? 0) + 2 * (t.reposts ?? 0);
 
 // State saved by a different account (e.g. a copied repo) is ignored.
 async function loadState() {
   const state = JSON.parse(await readFile(STATE_FILE, "utf8").catch(() => "{}"));
-  return state.handle === HANDLE ? state : { handle: HANDLE, lastSeenId: null, scheduled: [] };
+  const fresh = { handle: HANDLE, lastSeenId: null, scheduled: [] };
+  return { queue: [], lastPostedAt: null, ...(state.handle === HANDLE ? state : fresh) };
 }
 
 async function saveState(state) {
@@ -273,15 +317,19 @@ async function main() {
 
   const state = await loadState();
   let posted = 0;
+  const markPosted = async () => {
+    posted++;
+    state.lastPostedAt = new Date().toISOString();
+    await saveState(state);
+  };
 
-  // Hand-picked older posts: { "tweetId": "...", "at": "<ISO time>", "title"?: "PDF title" }
+  // Hand-picked older posts: { "tweetId": "...", "at": "<ISO time>", "title"?: "PDF title", "text"?: "exact LinkedIn text" }
   for (const item of [...(state.scheduled ?? [])]) {
     if (posted >= MAX_POSTS_PER_RUN) break;
     if (Date.parse(item.at) > Date.now()) continue;
-    await crosspost(await fetchPost(item.tweetId), item.title ? { title: item.title } : {});
-    posted++;
+    await crosspost(await fetchPost(item.tweetId), { title: item.title, text: item.text, force: true });
     state.scheduled = state.scheduled.filter((s) => s !== item);
-    await saveState(state);
+    await markPosted();
   }
 
   const own = (await fetchRecentPosts())
@@ -295,20 +343,38 @@ async function main() {
     return console.log(`Initialized. Only posts newer than ${own.at(-1).url} will be cross-posted.`);
   }
 
+  // New X posts wait in a queue. LinkedIn gets the best one once the gap since the last LinkedIn post has passed.
   const fresh = own.filter((t) => BigInt(t.id) > BigInt(state.lastSeenId));
   for (const t of fresh) {
     const reason = skipReason(t);
-    if (reason) {
-      console.log(`Skipping ${t.url} (${reason})`);
-    } else {
-      if (posted >= MAX_POSTS_PER_RUN) break;
-      await crosspost(t);
-      posted++;
-    }
+    if (reason) console.log(`Skipping ${t.url} (${reason})`);
+    else state.queue.push({ id: t.id, at: (t.created_timestamp ?? Date.now() / 1000) * 1000 });
     state.lastSeenId = t.id;
-    await saveState(state);
   }
-  if (!fresh.length) console.log("Nothing new.");
+  const now = Date.now();
+  state.queue = state.queue.filter((q) => now - q.at < QUEUE_MAX_MS);
+  await saveState(state);
+  if (fresh.length) console.log(`Queued ${state.queue.length} post(s).`);
+
+  const sinceLast = now - (Date.parse(state.lastPostedAt ?? "") || 0);
+  if (sinceLast < MIN_GAP_MS) {
+    return console.log(`Last LinkedIn post was ${(sinceLast / HOUR).toFixed(1)}h ago. Waiting for ${MIN_GAP_MS / HOUR}h.`);
+  }
+
+  const settled = state.queue.filter((q) => now - q.at >= SETTLE_MS);
+  // A deleted post can't be fetched; it drops out of the queue below.
+  const fetched = await Promise.all(settled.map((q) => fetchPost(q.id).catch(() => null)));
+  const gone = settled.filter((_, i) => !fetched[i]).map((q) => q.id);
+  state.queue = state.queue.filter((q) => !gone.includes(q.id));
+  const candidates = fetched.filter(Boolean).sort((a, b) => xScore(b) - xScore(a));
+  for (const t of candidates) {
+    if (posted >= MAX_POSTS_PER_RUN) break;
+    const ok = await crosspost(t);
+    state.queue = state.queue.filter((q) => q.id !== t.id);
+    if (ok) await markPosted();
+    else await saveState(state);
+  }
+  if (!candidates.length) console.log("Nothing ready to post.");
 }
 
 main().catch((err) => {

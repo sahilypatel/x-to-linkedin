@@ -1,7 +1,10 @@
 # x-to-linkedin
 
-Every time you post on X, the post shows up on your personal LinkedIn within about 15 minutes.
+Your best X post of the day shows up on your personal LinkedIn, rebuilt to read like a LinkedIn post.
 
+- One LinkedIn post every 20 hours at most. Each new X post waits 6 hours, then the one with the most likes, bookmarks and reposts goes out.
+- AI rebuilds the text for LinkedIn: one claim up top, a second line that earns the "see more" click, lists, no hashtags. It never adds a claim and never runs past 3x the X post's length.
+- Posts that only make sense on X (timeline jokes, in-jokes, bare links) are skipped.
 - Only standalone posts. Quotes, replies, reposts, polls and posts with videos are skipped.
 - One image: attached as-is.
 - Several images: turned into a PDF, which LinkedIn shows as a swipeable carousel.
@@ -14,8 +17,8 @@ Every time you post on X, the post shows up on your personal LinkedIn within abo
 | --- | --- |
 | Reading your X posts ([FxTwitter](https://github.com/FxEmbed/FxEmbed), no key) | Free |
 | Posting to LinkedIn (official "Share on LinkedIn" API) | Free |
-| GitHub Actions, every 15 minutes | Free on a **public** repo. A private repo uses more than the 2,000 free minutes a month. |
-| AI carousel titles (optional, OpenAI or xAI) | A fraction of a cent per post |
+| GitHub Actions, every hour | Free. About 720 minutes a month, under the 2,000 free minutes a private repo gets. |
+| AI rewrite and carousel titles (optional, OpenAI or xAI) | A fraction of a cent per post. About 30 posts a month. |
 
 ## Setup (about 15 minutes)
 
@@ -44,7 +47,7 @@ npm run auth
 
 Approve in the browser. Your token is saved to `.env`.
 
-**4. (Optional) AI titles.** Add an `OPENAI_API_KEY` (or `XAI_API_KEY`) to `.env`. Without one, the carousel title is the first line of your post. The title instructions are in [`src/title-prompt.md`](src/title-prompt.md), so edit them to match your voice.
+**4. (Optional) AI rewrite and titles.** Add an `OPENAI_API_KEY` (or `XAI_API_KEY`) to `.env`. Without one, the X text is posted as-is and the carousel title is the first line of your post. The instructions are in [`src/linkedin-prompt.md`](src/linkedin-prompt.md) and [`src/title-prompt.md`](src/title-prompt.md), so edit them to match your voice.
 
 **5. Try it without posting:**
 
@@ -52,7 +55,7 @@ Approve in the browser. Your token is saved to `.env`.
 npm run dry-run -- --tweet <id of one of your X posts>
 ```
 
-This prints what would be posted and saves any PDF to `out/` so you can check it.
+This prints the X text next to the LinkedIn version and saves any PDF to `out/` so you can check it.
 
 **6. Turn on the schedule:**
 
@@ -66,13 +69,23 @@ gh workflow run crosspost.yml
 
 The first run only records your latest X post. Everything you post after that gets cross-posted.
 
+## Why one post a day, rebuilt
+
+- **Rewrite, never copy.** LinkedIn's policy targets "repetitive, recycled" content, and slop is less likely to be shown beyond your network ([LinkedIn News](https://news.linkedin.com/2026/how-linkedin-is-tackling-ai-slop)). A verbatim X post and a padded AI post both fit that.
+- **One a day is a choice.** LinkedIn's VP Product says more than one post a day doesn't hurt total reach ([Gyanda Sachdeva](https://linkedin.com/pulse/top-linkedin-feed-questions-2025-gyanda-sachdeva-anl2e)), and recommends 2 to 5 a week. Third-party studies find each extra post earns less ([LigoSocial](https://ligosocial.com/research/how-often-to-post-on-linkedin)). The gap sends only your best X post and stays clear of high-volume automated posting. Lower `MIN_HOURS_BETWEEN_POSTS` to post more.
+- **Hashtags do nothing** for distribution. **Engagement bait gets demoted** ([LinkedIn News](https://news.linkedin.com/2026/ImprovingTheFeed)). **Links aren't penalized**, but the post has to stand alone without one.
+
+The rewrite rules are in [`src/linkedin-prompt.md`](src/linkedin-prompt.md). Edit them to match your voice. Without an AI key the X text is posted as-is.
+
+Want the old behaviour, every X post within the hour? Set the repo variables `MIN_HOURS_BETWEEN_POSTS=0` and `SETTLE_HOURS=0`, and `REWRITE=0` to skip the rewrite.
+
 ## Every 60 days
 
 LinkedIn tokens expire after 60 days. A week before, the workflow shows a warning. To renew, run `npm run auth` again and rerun the `gh secret set` loop.
 
 ## Posting an older X post
 
-Add it to `scheduled` in `state.json` and push. The `title` is optional.
+Add it to `scheduled` in `state.json` and push. The `title` is optional. Add `text` to post your own LinkedIn version instead of the AI rewrite.
 
 ```json
 { "tweetId": "1234567890", "at": "2026-12-09T09:30:00+05:30", "title": "10 Viral Hooks You Can Steal" }
@@ -83,5 +96,5 @@ Run `git pull` before editing, since the workflow commits `state.json` as it goe
 ## Good to know
 
 - FxTwitter is free and unofficial. If it ever breaks, the official X API charges about $0.001 per post when you read your own posts. Only `fetchRecentPosts` and `fetchPost` in `src/crosspost.js` would need to change.
-- At most one post goes out per run (`MAX_POSTS_PER_RUN`), so a burst of X posts arrives on LinkedIn spaced out.
+- X posts that don't get picked within 48 hours (`QUEUE_MAX_HOURS`) are never sent.
 - Hashtags and @mentions come through as plain text. Posts longer than 3,000 characters are cut off.

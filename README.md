@@ -6,7 +6,7 @@ Every time you post on X, the post shows up on your personal LinkedIn within abo
 - One image: attached as-is.
 - Several images: turned into a PDF, which LinkedIn shows as a swipeable carousel.
 - AI looks at the caption and the images and writes the carousel title. Lowercase captions get lowercase titles.
-- GitHub Actions does the posting. You start that workflow every 15 minutes. GitHub's own timer drops runs and leaves nothing in the Actions tab.
+- GitHub Actions does the posting. A LaunchAgent or cron on your machine starts it every 15 minutes.
 
 ## What it costs
 
@@ -14,7 +14,7 @@ Every time you post on X, the post shows up on your personal LinkedIn within abo
 | --- | --- |
 | Reading your X posts ([FxTwitter](https://github.com/FxEmbed/FxEmbed), no key) | Free |
 | Posting to LinkedIn (official "Share on LinkedIn" API) | Free |
-| GitHub Actions, every 15 minutes | Free on a **public** repo. A private repo uses more than the 2,000 free minutes a month. The built-in schedule is not reliable, so you start each run yourself. |
+| GitHub Actions, every 15 minutes | Free on a **public** repo. A private repo uses more than the 2,000 free minutes a month. |
 | AI carousel titles (optional, OpenAI or xAI) | A fraction of a cent per post |
 
 ## Setup (about 15 minutes)
@@ -66,9 +66,7 @@ gh workflow run crosspost.yml
 
 The first run only records your latest X post. Everything you post after that gets cross-posted.
 
-Saving the workflow is not enough. The `schedule:` cron in the file is only a backup. GitHub drops those runs when Actions is busy, and a dropped run never appears in the Actions tab. On 8 December 2026 this repo's cron created zero runs over about ten hours, while `gh workflow run` worked every time.
-
-Run [`scripts/dispatch.sh`](scripts/dispatch.sh) every 15 minutes from a machine that stays awake and is logged in with `gh auth login`.
+This repo does not use GitHub's built-in schedule. That timer drops runs and leaves nothing in the Actions tab. Install the clock below once. It runs [`scripts/dispatch.sh`](scripts/dispatch.sh) every 15 minutes. The machine has to stay awake, and `gh auth login` has to be done on it.
 
 On a Mac, replace `REPO_DIR` in [`scripts/launchd.plist.example`](scripts/launchd.plist.example) with the path to your clone, then:
 

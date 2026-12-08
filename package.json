@@ -1,0 +1,16 @@
+{
+  "name": "x-to-linkedin",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "auth": "node --env-file-if-exists=.env src/auth.js",
+    "crosspost": "node --env-file-if-exists=.env src/crosspost.js",
+    "dry-run": "DRY_RUN=1 node --env-file-if-exists=.env src/crosspost.js"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
+  }
+}

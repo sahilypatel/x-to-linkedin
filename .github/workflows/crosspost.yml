@@ -1,6 +1,8 @@
 name: X to LinkedIn
 
 on:
+  # Backup only. GitHub drops schedule runs and leaves nothing in the Actions tab.
+  # scripts/dispatch.sh is the clock that actually starts this workflow.
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:

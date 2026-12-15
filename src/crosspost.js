@@ -284,7 +284,7 @@ async function main() {
     await saveState(state);
   }
 
-  // FxTwitter 404s often. The next 15-minute run retries. Failing the job
+  // FxTwitter 404s often. The next hourly run retries. Failing the job
   // here only produces a GitHub email and does not lose a post.
   let recent;
   try {

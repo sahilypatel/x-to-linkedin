@@ -1,12 +1,12 @@
 # x-to-linkedin
 
-Every time you post on X, the post shows up on your personal LinkedIn within about 15 minutes.
+Every time you post on X, the post shows up on your personal LinkedIn within about an hour.
 
 - Only standalone posts. Quotes, replies, reposts, polls and posts with videos are skipped.
 - One image: attached as-is.
 - Several images: turned into a PDF, which LinkedIn shows as a swipeable carousel.
 - AI looks at the caption and the images and writes the carousel title. Lowercase captions get lowercase titles.
-- GitHub Actions does the posting. A LaunchAgent or cron on your machine starts it every 15 minutes.
+- GitHub Actions does the posting. A LaunchAgent or cron on your machine starts it every hour.
 
 ## What it costs
 
@@ -14,7 +14,7 @@ Every time you post on X, the post shows up on your personal LinkedIn within abo
 | --- | --- |
 | Reading your X posts ([FxTwitter](https://github.com/FxEmbed/FxEmbed), no key) | Free |
 | Posting to LinkedIn (official "Share on LinkedIn" API) | Free |
-| GitHub Actions, every 15 minutes | Free on a **public** repo. A private repo uses more than the 2,000 free minutes a month. |
+| GitHub Actions, every hour | Free on a **public** repo. A private repo uses more than the 2,000 free minutes a month. |
 | AI carousel titles (optional, OpenAI or xAI) | A fraction of a cent per post |
 
 ## Setup (about 15 minutes)
@@ -66,7 +66,7 @@ gh workflow run crosspost.yml
 
 The first run only records your latest X post. Everything you post after that gets cross-posted.
 
-This repo does not use GitHub's built-in schedule. That timer drops runs and leaves nothing in the Actions tab. Install the clock below once. It runs [`scripts/dispatch.sh`](scripts/dispatch.sh) every 15 minutes. The machine has to stay awake, and `gh auth login` has to be done on it.
+This repo does not use GitHub's built-in schedule. That timer drops runs and leaves nothing in the Actions tab. Install the clock below once. It runs [`scripts/dispatch.sh`](scripts/dispatch.sh) every hour. The machine has to stay awake, and `gh auth login` has to be done on it.
 
 On a Mac, replace `REPO_DIR` in [`scripts/launchd.plist.example`](scripts/launchd.plist.example) with the path to your clone, then:
 
@@ -75,13 +75,13 @@ sed "s|REPO_DIR|$(pwd)|g" scripts/launchd.plist.example > ~/Library/LaunchAgents
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.x-to-linkedin.plist
 ```
 
-That fires at :00, :15, :30 and :45 while you are logged in. A sleeping Mac waits until it wakes.
+That fires at the top of every hour while you are logged in. A sleeping Mac waits until it wakes.
 
 Or use cron:
 
 ```bash
 crontab -e
-# */15 * * * * /bin/zsh /full/path/to/x-to-linkedin/scripts/dispatch.sh
+# 0 * * * * /bin/zsh /full/path/to/x-to-linkedin/scripts/dispatch.sh
 ```
 
 ## Every 60 days

@@ -14,24 +14,10 @@
     <key>RunAtLoad</key>
     <true/>
     <key>StartCalendarInterval</key>
-    <array>
-        <dict>
-            <key>Minute</key>
-            <integer>0</integer>
-        </dict>
-        <dict>
-            <key>Minute</key>
-            <integer>15</integer>
-        </dict>
-        <dict>
-            <key>Minute</key>
-            <integer>30</integer>
-        </dict>
-        <dict>
-            <key>Minute</key>
-            <integer>45</integer>
-        </dict>
-    </array>
+    <dict>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
     <key>StandardOutPath</key>
     <string>REPO_DIR/dispatch.log</string>
     <key>StandardErrorPath</key>

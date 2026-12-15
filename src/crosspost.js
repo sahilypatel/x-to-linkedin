@@ -284,7 +284,20 @@ async function main() {
     await saveState(state);
   }
 
-  const own = (await fetchRecentPosts())
+  // FxTwitter 404s often. The next 15-minute run retries. Failing the job
+  // here only produces a GitHub email and does not lose a post.
+  let recent;
+  try {
+    recent = await fetchRecentPosts();
+  } catch (err) {
+    if (err.message.startsWith("FxTwitter ")) {
+      console.log(`${err.message}. Will retry next run.`);
+      return;
+    }
+    throw err;
+  }
+
+  const own = recent
     .filter(isOwnPost)
     .sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
   if (!own.length) return console.log("No recent posts found.");
